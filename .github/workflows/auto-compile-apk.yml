@@ -29,11 +29,11 @@ jobs:
           echo "name=${VERSION_NAME:-2.0.1}" >> "$GITHUB_OUTPUT"
           echo "code=${VERSION_CODE:-301}" >> "$GITHUB_OUTPUT"
 
-      - name: Configurar JDK 17
+      - name: Configurar JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
@@ -70,18 +70,21 @@ jobs:
           fi
 
       - name: Compilar APK Debug
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: gradle :app:assembleDebug --no-daemon --max-workers=2 --console=plain
 
       - name: Compilar APK Release (si hay clave configurada)
         id: release_apk
         env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "${{ runner.temp }}/upload-key.jks"
-            KEYSTORE_PATH="${{ runner.temp }}/upload-key.jks" gradle :app:assembleRelease --no-daemon --stacktrace
+            KEYSTORE_PATH="${{ runner.temp }}/upload-key.jks" gradle :app:assembleRelease --no-daemon --max-workers=2 --console=plain
             rm -f "${{ runner.temp }}/upload-key.jks"
             echo "built=true" >> "$GITHUB_OUTPUT"
           else
