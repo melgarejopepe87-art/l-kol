@@ -72,7 +72,27 @@ jobs:
       - name: Compilar APK Debug
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
-        run: gradle :app:assembleDebug --no-daemon --max-workers=2 --console=plain
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug \
+            --no-daemon \
+            --no-configuration-cache \
+            --max-workers=1 \
+            -Dorg.gradle.parallel=false \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Djava.awt.headless=true -Dfile.encoding=UTF-8" \
+            --console=plain 2>&1 | tee build_debug.log || {
+              echo "## Error exacto de compilación" >> "$GITHUB_STEP_SUMMARY"
+              echo '```text' >> "$GITHUB_STEP_SUMMARY"
+              if grep -q "FAILURE: Build failed" build_debug.log; then
+                grep -A 40 "FAILURE: Build failed" build_debug.log | head -n 45 >> "$GITHUB_STEP_SUMMARY"
+              else
+                tail -n 50 build_debug.log >> "$GITHUB_STEP_SUMMARY"
+              fi
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+              rm -f build_debug.log
+              exit 1
+            }
+          rm -f build_debug.log
 
       - name: Compilar APK Release (si hay clave configurada)
         id: release_apk
@@ -84,7 +104,13 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "${{ runner.temp }}/upload-key.jks"
-            KEYSTORE_PATH="${{ runner.temp }}/upload-key.jks" gradle :app:assembleRelease --no-daemon --max-workers=2 --console=plain
+            KEYSTORE_PATH="${{ runner.temp }}/upload-key.jks" gradle :app:assembleRelease \
+              --no-daemon \
+              --no-configuration-cache \
+              --max-workers=1 \
+              -Dorg.gradle.parallel=false \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Djava.awt.headless=true -Dfile.encoding=UTF-8" \
+              --console=plain
             rm -f "${{ runner.temp }}/upload-key.jks"
             echo "built=true" >> "$GITHUB_OUTPUT"
           else
