@@ -69,6 +69,36 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Restaurar app/google-services.json
+        id: google_services
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -f app/google-services.json ] && [ -s app/google-services.json ]; then
+            echo "Usando app/google-services.json del repositorio"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "app/google-services.json restaurado desde secret GOOGLE_SERVICES_JSON"
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 -d > app/google-services.json
+            echo "app/google-services.json restaurado desde secret GOOGLE_SERVICES_JSON_BASE64"
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "## Falta configurar app/google-services.json en GitHub"
+              echo "AI Studio no sube \`app/google-services.json\` a GitHub por seguridad, y sin ese archivo falta \`default_web_client_id\`."
+              echo ""
+              echo "1. Abre \`app/google-services.json\` en AI Studio y copia todo su contenido."
+              echo "2. En GitHub ve a **Settings -> Secrets and variables -> Actions -> New repository secret**."
+              echo "3. Crea el secreto con nombre **\`GOOGLE_SERVICES_JSON\`** y pega el contenido."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Falta app/google-services.json. Agrega el secreto GOOGLE_SERVICES_JSON en GitHub Actions Secrets."
+            exit 1
+          fi
+
       - name: Compilar APK Debug
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
@@ -76,6 +106,7 @@ jobs:
           set -o pipefail
           gradle :app:assembleDebug \
             --no-daemon \
+            --no-build-cache \
             --no-configuration-cache \
             --max-workers=1 \
             -Dorg.gradle.parallel=false \
@@ -106,6 +137,7 @@ jobs:
             printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "${{ runner.temp }}/upload-key.jks"
             KEYSTORE_PATH="${{ runner.temp }}/upload-key.jks" gradle :app:assembleRelease \
               --no-daemon \
+              --no-build-cache \
               --no-configuration-cache \
               --max-workers=1 \
               -Dorg.gradle.parallel=false \
@@ -117,9 +149,13 @@ jobs:
             echo "built=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Limpiar debug.keystore temporal
+      - name: Limpiar archivos temporales de firma/configuración
         if: always()
-        run: rm -f debug.keystore
+        run: |
+          rm -f debug.keystore
+          if [ "${{ steps.google_services.outputs.created }}" = "true" ]; then
+            rm -f app/google-services.json
+          fi
 
       - name: Calcular checksum del APK
         id: apk_info
