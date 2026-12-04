@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Ñande Mercadito</string>
+    <string name="tagline">Frutas · Verduras · Almacén</string>
+    <string name="nav_pos">Vender</string>
+    <string name="nav_inventory">Inventario</string>
+    <string name="nav_balance">Balance</string>
+    <string name="nav_customers">Fiados</string>
+    <string name="scan_barcode">Escanear código de barras</string>
+    <string name="auto_suggested_image">Imagen sugerida automáticamente</string>
+</resources>

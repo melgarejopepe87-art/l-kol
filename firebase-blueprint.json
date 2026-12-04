@@ -1,0 +1,258 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A produce, grocery, or store item in Ñande Mercadito inventory priced in Paraguayan Guaraníes (₲).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "barcode": { "type": "string" },
+        "category": { "type": "string" },
+        "customCategoryName": { "type": "string" },
+        "description": { "type": "string" },
+        "unit": {
+          "type": "string",
+          "enum": ["KG", "GRAM", "LITER", "ML", "UNID", "PACK", "BOX", "DOCENA", "MEDIA_DOCENA"]
+        },
+        "salePrice": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "suggestedImageKey": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "entryDateMillis": { "type": "integer" },
+        "expirationDateMillis": { "type": "integer" },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "presentationsJson": { "type": "string" },
+        "clientUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "name", "barcode", "category", "description", "unit",
+        "salePrice", "costPrice", "stock", "minStock", "suggestedImageKey",
+        "entryDateMillis", "clientUpdatedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "StoreTransaction": {
+      "title": "StoreTransaction",
+      "description": "A sale, expense, return, purchase, debt payment, or supplier payment in Guaraníes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": ["SALE", "EXPENSE", "DEBT_PAYMENT", "PURCHASE", "RETURN", "SUPPLIER_PAYMENT"]
+        },
+        "totalAmount": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "costTotal": { "type": "number" },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["CASH", "TRANSFER", "CARD", "CREDIT"]
+        },
+        "description": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "operationId": { "type": "string" },
+        "isReturned": { "type": "boolean" },
+        "clientCreatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "type", "totalAmount", "discountAmount", "costTotal",
+        "paymentMethod", "description", "itemsJson", "itemCount",
+        "isReturned", "clientCreatedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "A store customer with optional fiado (credit) balance in Guaraníes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "documentId": { "type": "string" },
+        "totalDebt": { "type": "number" },
+        "clientUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "phone", "documentId", "totalDebt", "clientUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "A merchandise supplier with supplied products note and payable balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "suppliedProductsNote": { "type": "string" },
+        "totalDebt": { "type": "number" },
+        "clientUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "phone", "address", "suppliedProductsNote", "totalDebt", "clientUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Audit trail of price changes, stock updates, sales, and payments.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "relatedId": { "type": "string" },
+        "clientCreatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "title", "description", "clientCreatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "CustomCategory": {
+      "title": "CustomCategory",
+      "description": "User-defined inventory and POS category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "clientCreatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "iconKey", "clientCreatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "CustomQuickTemplate": {
+      "title": "CustomQuickTemplate",
+      "description": "Reusable quick product template.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "unit": { "type": "string" },
+        "suggestedImageKey": { "type": "string" },
+        "defaultSalePrice": { "type": "number" },
+        "defaultCostPrice": { "type": "number" },
+        "defaultStock": { "type": "number" },
+        "defaultMinStock": { "type": "number" },
+        "presentationsJson": { "type": "string" },
+        "clientCreatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "name", "category", "unit", "suggestedImageKey",
+        "defaultSalePrice", "defaultCostPrice", "defaultStock", "defaultMinStock",
+        "clientCreatedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Synced business configuration, appearance settings, currency review state, and target version metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "storeName": { "type": "string" },
+        "storeSubtitle": { "type": "string" },
+        "receiptFooterNote": { "type": "string" },
+        "defaultMinStock": { "type": "number" },
+        "expiryAlertDays": { "type": "integer" },
+        "useDarkTheme": { "type": "boolean" },
+        "storePhone": { "type": "string" },
+        "storeAddress": { "type": "string" },
+        "enabledPaymentMethodsJson": { "type": "string" },
+        "allowDiscounts": { "type": "boolean" },
+        "maxDiscountPercent": { "type": "integer" },
+        "showLogoOnReceipt": { "type": "boolean" },
+        "ticketPaperWidth": { "type": "string" },
+        "lowStockAlertsEnabled": { "type": "boolean" },
+        "expiryAlertsEnabled": { "type": "boolean" },
+        "appearanceJson": { "type": "string" },
+        "savedCustomThemesJson": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "currencyMigrationReviewed": { "type": "boolean" },
+        "latestVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "releaseNotes": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "mandatoryUpdate": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "ConnectedDevice": {
+      "title": "ConnectedDevice",
+      "description": "Active device session signed in with the store account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "userName": { "type": "string" },
+        "appVersionName": { "type": "string" },
+        "appVersionCode": { "type": "integer" },
+        "isOnline": { "type": "boolean" },
+        "syncStatus": { "type": "string", "enum": ["SYNCED", "SYNCING", "OFFLINE"] },
+        "lastSeenAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "deviceName", "userName", "appVersionName", "appVersionCode",
+        "isOnline", "syncStatus", "lastSeenAtMillis", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Synced store inventory products."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/StoreTransaction" },
+      "description": "Synced store ledger transactions."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Synced credit (fiados) customer directory."
+    },
+    "/users/{userId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Synced suppliers directory."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Synced audit logs."
+    },
+    "/users/{userId}/custom_categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CustomCategory" },
+      "description": "Synced custom categories."
+    },
+    "/users/{userId}/custom_quick_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/CustomQuickTemplate" },
+      "description": "Synced custom quick product templates."
+    },
+    "/users/{userId}/store_config/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Synced store configuration, appearance, and release pin."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/ConnectedDevice" },
+      "description": "Active devices signed into the store account."
+    }
+  }
+}

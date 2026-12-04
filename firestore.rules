@@ -1,0 +1,426 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUnit(u) {
+      return u in ['KG', 'GRAM', 'LITER', 'ML', 'UNID', 'PACK', 'BOX', 'DOCENA', 'MEDIA_DOCENA'];
+    }
+
+    function isValidProduct(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.barcode is string && data.barcode.size() <= 64 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             (!('customCategoryName' in data) || (data.customCategoryName is string && data.customCategoryName.size() <= 80)) &&
+             data.description is string && data.description.size() <= 500 &&
+             isValidUnit(data.unit) &&
+             data.salePrice is number && data.salePrice >= 0 && data.salePrice <= 1000000000 &&
+             data.costPrice is number && data.costPrice >= 0 && data.costPrice <= 1000000000 &&
+             data.stock is number && data.stock >= -1000000 && data.stock <= 1000000 &&
+             data.minStock is number && data.minStock >= 0 && data.minStock <= 1000000 &&
+             data.suggestedImageKey is string && data.suggestedImageKey.size() >= 1 && data.suggestedImageKey.size() <= 60 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+             data.entryDateMillis is int && data.entryDateMillis >= 0 &&
+             (!('expirationDateMillis' in data) || (data.expirationDateMillis is int && data.expirationDateMillis >= 0)) &&
+             (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128)) &&
+             (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100)) &&
+             (!('presentationsJson' in data) || (data.presentationsJson is string && data.presentationsJson.size() <= 30000)) &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.type in ['SALE', 'EXPENSE', 'DEBT_PAYMENT', 'PURCHASE', 'RETURN', 'SUPPLIER_PAYMENT'] &&
+             data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000000 &&
+             data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 1000000000 &&
+             data.costTotal is number && data.costTotal >= 0 && data.costTotal <= 1000000000 &&
+             data.paymentMethod in ['CASH', 'TRANSFER', 'CARD', 'CREDIT'] &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.itemsJson is string && data.itemsJson.size() <= 20000 &&
+             data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 10000 &&
+             (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128)) &&
+             (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 100)) &&
+             (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128)) &&
+             (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100)) &&
+             (!('operationId' in data) || (data.operationId is string && data.operationId.size() <= 128)) &&
+             (!('cashReceived' in data) || (data.cashReceived is number && data.cashReceived >= 0 && data.cashReceived <= 1000000000)) &&
+             data.isReturned is bool &&
+             data.clientCreatedAtMillis is int && data.clientCreatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomer(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.documentId is string && data.documentId.size() <= 40 &&
+             data.totalDebt is number && data.totalDebt >= 0 && data.totalDebt <= 1000000000 &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSupplier(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.address is string && data.address.size() <= 200 &&
+             data.suppliedProductsNote is string && data.suppliedProductsNote.size() <= 300 &&
+             data.totalDebt is number && data.totalDebt >= 0 && data.totalDebt <= 1000000000 &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.description is string && data.description.size() <= 300 &&
+             (!('relatedId' in data) || (data.relatedId is string && data.relatedId.size() <= 128)) &&
+             data.clientCreatedAtMillis is int && data.clientCreatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomCategory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+             data.clientCreatedAtMillis is int && data.clientCreatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomTemplate(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             isValidUnit(data.unit) &&
+             data.suggestedImageKey is string && data.suggestedImageKey.size() >= 1 && data.suggestedImageKey.size() <= 60 &&
+             data.defaultSalePrice is number && data.defaultSalePrice >= 0 && data.defaultSalePrice <= 1000000000 &&
+             data.defaultCostPrice is number && data.defaultCostPrice >= 0 && data.defaultCostPrice <= 1000000000 &&
+             data.defaultStock is number && data.defaultStock >= 0 && data.defaultStock <= 1000000 &&
+             data.defaultMinStock is number && data.defaultMinStock >= 0 && data.defaultMinStock <= 1000000 &&
+             (!('presentationsJson' in data) || (data.presentationsJson is string && data.presentationsJson.size() <= 30000)) &&
+             data.clientCreatedAtMillis is int && data.clientCreatedAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStoreConfig(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             (!('storeName' in data) || (data.storeName is string && data.storeName.size() <= 100)) &&
+             (!('storeSubtitle' in data) || (data.storeSubtitle is string && data.storeSubtitle.size() <= 160)) &&
+             (!('receiptFooterNote' in data) || (data.receiptFooterNote is string && data.receiptFooterNote.size() <= 240)) &&
+             (!('defaultMinStock' in data) || (data.defaultMinStock is number && data.defaultMinStock >= 0 && data.defaultMinStock <= 1000000)) &&
+             (!('expiryAlertDays' in data) || (data.expiryAlertDays is int && data.expiryAlertDays >= 0 && data.expiryAlertDays <= 365)) &&
+             (!('useDarkTheme' in data) || data.useDarkTheme is bool) &&
+             (!('storePhone' in data) || (data.storePhone is string && data.storePhone.size() <= 40)) &&
+             (!('storeAddress' in data) || (data.storeAddress is string && data.storeAddress.size() <= 200)) &&
+             (!('storeRuc' in data) || (data.storeRuc is string && data.storeRuc.size() <= 40)) &&
+             (!('ruc' in data) || (data.ruc is string && data.ruc.size() <= 40)) &&
+             (!('enabledPaymentMethodsJson' in data) || (data.enabledPaymentMethodsJson is string && data.enabledPaymentMethodsJson.size() <= 500)) &&
+             (!('allowDiscounts' in data) || data.allowDiscounts is bool) &&
+             (!('maxDiscountPercent' in data) || (data.maxDiscountPercent is int && data.maxDiscountPercent >= 0 && data.maxDiscountPercent <= 100)) &&
+             (!('showLogoOnReceipt' in data) || data.showLogoOnReceipt is bool) &&
+             (!('ticketPaperWidth' in data) || data.ticketPaperWidth in ['MM_58', 'MM_80', '58mm', '80mm']) &&
+             (!('defaultTicketWidth' in data) || data.defaultTicketWidth in ['MM_58', 'MM_80', '58mm', '80mm']) &&
+             (!('ticketFooter' in data) || (data.ticketFooter is string && data.ticketFooter.size() <= 240)) &&
+             (!('lowStockAlertsEnabled' in data) || data.lowStockAlertsEnabled is bool) &&
+             (!('expiryAlertsEnabled' in data) || data.expiryAlertsEnabled is bool) &&
+             (!('appearanceJson' in data) || (data.appearanceJson is string && data.appearanceJson.size() <= 12000)) &&
+             (!('savedCustomThemesJson' in data) || (data.savedCustomThemesJson is string && data.savedCustomThemesJson.size() <= 50000)) &&
+             (!('currencyCode' in data) || (data.currencyCode is string && data.currencyCode == 'PYG')) &&
+             (!('currencyMigrationReviewed' in data) || data.currencyMigrationReviewed is bool) &&
+             (!('latestVersionCode' in data) || (data.latestVersionCode is int && data.latestVersionCode >= 1 && data.latestVersionCode <= 1000000)) &&
+             (!('latestVersionName' in data) || (data.latestVersionName is string && data.latestVersionName.size() <= 40)) &&
+             (!('releaseNotes' in data) || (data.releaseNotes is string && data.releaseNotes.size() <= 1000)) &&
+             (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 500)) &&
+             (!('mandatoryUpdate' in data) || data.mandatoryUpdate is bool) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDevice(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 120 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+             (!('platform' in data) || (data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40)) &&
+             data.appVersionName is string && data.appVersionName.size() >= 1 && data.appVersionName.size() <= 40 &&
+             data.appVersionCode is int && data.appVersionCode >= 1 && data.appVersionCode <= 1000000 &&
+             data.isOnline is bool &&
+             data.syncStatus in ['SYNCED', 'SYNCING', 'OFFLINE'] &&
+             data.lastSeenAtMillis is int && data.lastSeenAtMillis >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Global read-only app update metadata
+    match /app_config/{docId} {
+      allow get: if isSignedIn() && docId == 'android';
+      allow write: if false;
+    }
+
+    match /users/{userId}/products/{productId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(productId);
+      allow create: if isOwner(userId) &&
+                       isValidId(productId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'barcode', 'category', 'description', 'unit',
+                         'salePrice', 'costPrice', 'stock', 'minStock', 'suggestedImageKey',
+                         'entryDateMillis', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'barcode', 'category', 'customCategoryName',
+                         'description', 'unit', 'salePrice', 'costPrice', 'stock', 'minStock',
+                         'suggestedImageKey', 'imageUrl', 'entryDateMillis', 'expirationDateMillis',
+                         'supplierId', 'supplierName', 'presentationsJson', 'clientUpdatedAtMillis',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidProduct(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'barcode', 'category', 'customCategoryName', 'description', 'unit',
+                         'salePrice', 'costPrice', 'stock', 'minStock', 'suggestedImageKey',
+                         'imageUrl', 'entryDateMillis', 'expirationDateMillis',
+                         'supplierId', 'supplierName', 'presentationsJson', 'clientUpdatedAtMillis', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/transactions/{transactionId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(transactionId);
+      allow create: if isOwner(userId) &&
+                       isValidId(transactionId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'type', 'totalAmount', 'discountAmount', 'costTotal',
+                         'paymentMethod', 'description', 'itemsJson', 'itemCount',
+                         'isReturned', 'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'type', 'totalAmount', 'discountAmount', 'costTotal',
+                         'paymentMethod', 'description', 'itemsJson', 'itemCount',
+                         'customerId', 'customerName', 'supplierId', 'supplierName',
+                         'operationId', 'cashReceived', 'isReturned', 'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTransaction(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(transactionId) &&
+                       isValidTransaction(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'description', 'paymentMethod', 'isReturned', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/customers/{customerId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(customerId);
+      allow create: if isOwner(userId) &&
+                       isValidId(customerId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'phone', 'documentId', 'totalDebt',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'phone', 'documentId', 'totalDebt',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCustomer(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(customerId) &&
+                       isValidCustomer(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'phone', 'documentId', 'totalDebt',
+                         'clientUpdatedAtMillis', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/suppliers/{supplierId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(supplierId);
+      allow create: if isOwner(userId) &&
+                       isValidId(supplierId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'phone', 'address', 'suppliedProductsNote',
+                         'totalDebt', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'phone', 'address', 'suppliedProductsNote',
+                         'totalDebt', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSupplier(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(supplierId) &&
+                       isValidSupplier(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'phone', 'address', 'suppliedProductsNote',
+                         'totalDebt', 'clientUpdatedAtMillis', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/audit_logs/{logId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(logId);
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'action', 'title', 'description',
+                         'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'action', 'title', 'description', 'relatedId',
+                         'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAuditLog(incoming(), userId);
+      allow update: if false;
+    }
+
+    match /users/{userId}/custom_categories/{categoryId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(categoryId);
+      allow create: if isOwner(userId) &&
+                       isValidId(categoryId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'iconKey', 'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'iconKey', 'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCustomCategory(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(categoryId) &&
+                       isValidCustomCategory(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'iconKey', 'updatedAt']);
+    }
+
+    match /users/{userId}/custom_quick_templates/{templateId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(templateId);
+      allow create: if isOwner(userId) &&
+                       isValidId(templateId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'category', 'unit', 'suggestedImageKey',
+                         'defaultSalePrice', 'defaultCostPrice', 'defaultStock', 'defaultMinStock',
+                         'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'category', 'unit', 'suggestedImageKey',
+                         'defaultSalePrice', 'defaultCostPrice', 'defaultStock', 'defaultMinStock',
+                         'presentationsJson', 'clientCreatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCustomTemplate(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(templateId) &&
+                       isValidCustomTemplate(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'category', 'unit', 'suggestedImageKey',
+                         'defaultSalePrice', 'defaultCostPrice', 'defaultStock', 'defaultMinStock',
+                         'presentationsJson', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/store_config/{configId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && configId in ['main', 'app_release'];
+      allow delete: if false;
+      allow create: if isOwner(userId) &&
+                       configId in ['main', 'app_release'] &&
+                       incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'storeName', 'storeSubtitle', 'receiptFooterNote', 'ticketFooter',
+                         'defaultMinStock', 'expiryAlertDays', 'useDarkTheme',
+                         'storePhone', 'storeAddress', 'storeRuc', 'ruc', 'enabledPaymentMethodsJson',
+                         'allowDiscounts', 'maxDiscountPercent', 'showLogoOnReceipt',
+                         'ticketPaperWidth', 'defaultTicketWidth', 'lowStockAlertsEnabled', 'expiryAlertsEnabled',
+                         'appearanceJson', 'savedCustomThemesJson', 'currencyCode',
+                         'currencyMigrationReviewed', 'latestVersionCode', 'latestVersionName',
+                         'releaseNotes', 'downloadUrl', 'mandatoryUpdate', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidStoreConfig(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       configId in ['main', 'app_release'] &&
+                       isValidStoreConfig(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'storeName', 'storeSubtitle', 'receiptFooterNote', 'ticketFooter',
+                         'defaultMinStock', 'expiryAlertDays', 'useDarkTheme',
+                         'storePhone', 'storeAddress', 'storeRuc', 'ruc', 'enabledPaymentMethodsJson',
+                         'allowDiscounts', 'maxDiscountPercent', 'showLogoOnReceipt',
+                         'ticketPaperWidth', 'defaultTicketWidth', 'lowStockAlertsEnabled', 'expiryAlertsEnabled',
+                         'appearanceJson', 'savedCustomThemesJson', 'currencyCode',
+                         'currencyMigrationReviewed', 'latestVersionCode', 'latestVersionName',
+                         'releaseNotes', 'downloadUrl', 'mandatoryUpdate', 'updatedAt'
+                       ]);
+    }
+
+    match /users/{userId}/devices/{deviceId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(deviceId);
+      allow create: if isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'deviceName', 'userName', 'appVersionName', 'appVersionCode',
+                         'isOnline', 'syncStatus', 'lastSeenAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'deviceName', 'userName', 'platform', 'appVersionName', 'appVersionCode',
+                         'isOnline', 'syncStatus', 'lastSeenAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidDevice(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       isValidDevice(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'deviceName', 'userName', 'platform', 'appVersionName', 'appVersionCode',
+                         'isOnline', 'syncStatus', 'lastSeenAtMillis', 'updatedAt'
+                       ]);
+    }
+  }
+}

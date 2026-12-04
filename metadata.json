@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix Ñande Mercadito",
+  "description": "Punto de venta, inventario con escáner de códigos de barras, gastos y control de fiados para Ñande Mercadito (Frutas, Verduras y Almacén).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
